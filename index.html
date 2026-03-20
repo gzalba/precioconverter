@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>PrecioConverter</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #334155;
+    --border: rgba(255,255,255,0.1);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --success: #4ade80;
+    --danger: #f87171;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, 'SF Pro Display', 'Segoe UI', sans-serif;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 12px;
+    background: rgba(15,23,42,0.9);
+    backdrop-filter: blur(12px);
+    z-index: 50;
+    flex-shrink: 0;
+  }
+  .logo { font-size: 17px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .settings-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 16px;
+  }
+
+  /* ── CAMERA AREA ── */
+  .camera-wrapper {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #000;
+  }
+
+  video {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .camera-placeholder {
+    width: 100%; height: 100%;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px;
+    color: var(--muted);
+  }
+  .camera-placeholder .icon {
+    font-size: 56px;
+    opacity: 0.4;
+  }
+  .camera-placeholder p { font-size: 15px; text-align: center; max-width: 240px; line-height: 1.5; }
+
+  /* Viewfinder overlay */
+  .viewfinder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .vf-frame {
+    width: 280px; height: 100px;
+    position: relative;
+  }
+  .vf-frame::before, .vf-frame::after,
+  .vf-corner-br, .vf-corner-bl {
+    content: '';
+    position: absolute;
+    width: 24px; height: 24px;
+    border-color: var(--accent);
+    border-style: solid;
+  }
+  .vf-frame::before { top: 0; left: 0; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+  .vf-frame::after  { top: 0; right: 0; border-width: 3px 3px 0 0; border-radius: 0 4px 0 0; }
+  .vf-corner-br { bottom: 0; right: 0; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+  .vf-corner-bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; }
+
+  .scan-line {
+    position: absolute;
+    left: 3px; right: 3px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scan 2s ease-in-out infinite;
+  }
+  @keyframes scan {
+    0%   { top: 3px;  opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { top: calc(100% - 5px); opacity: 0; }
+  }
+
+  .vf-label {
+    position: absolute;
+    top: calc(50% + 62px);
+    left: 50%; transform: translateX(-50%);
+    font-size: 12px;
+    color: rgba(255,255,255,0.6);
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── RESULT OVERLAY ── */
+  .result-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15,23,42,0.85);
+    backdrop-filter: blur(4px);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px;
+    animation: fadeIn 0.25s ease;
+  }
+  .result-overlay.visible { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .detected-price {
+    text-align: center;
+  }
+  .detected-label {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .detected-value {
+    font-size: 42px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -1px;
+  }
+  .detected-currency {
+    font-size: 14px;
+    color: var(--accent);
+    margin-top: 2px;
+  }
+
+  .conversions-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+    max-width: 340px;
+  }
+  .conv-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .conv-card .flag { font-size: 22px; margin-bottom: 4px; }
+  .conv-card .amount {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  .conv-card .currency-name {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .conv-card.ars .amount { color: #60a5fa; }
+  .conv-card.usd .amount { color: var(--success); }
+  .conv-card.brl .amount { color: #fb923c; }
+  .conv-card.eur .amount { color: var(--accent2); }
+
+  .btn-scan-again {
+    background: var(--accent);
+    color: #0f172a;
+    border: none;
+    padding: 13px 32px;
+    border-radius: 50px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+    letter-spacing: 0.2px;
+  }
+
+  /* ── BOTTOM BAR ── */
+  .bottom-bar {
+    background: rgba(15,23,42,0.95);
+    backdrop-filter: blur(12px);
+    padding: 16px 20px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    flex-shrink: 0;
+    z-index: 50;
+    border-top: 1px solid var(--border);
+  }
+
+  .rates-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rates-row::-webkit-scrollbar { display: none; }
+  .rate-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 6px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 0.15s;
+  }
+  .rate-chip:hover { border-color: var(--accent); }
+  .rate-chip .rate-val { font-weight: 700; color: var(--accent); }
+
+  .capture-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+
+  .btn-capture {
+    width: 68px; height: 68px;
+    border-radius: 50%;
+    background: white;
+    border: 4px solid rgba(255,255,255,0.3);
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.1s;
+    flex-shrink: 0;
+  }
+  .btn-capture:active { transform: scale(0.92); }
+  .btn-capture::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 0 2px rgba(0,0,0,0.15);
+  }
+
+  .btn-manual {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 18px;
+    border-radius: 50px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .origin-selector {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .origin-flag { font-size: 20px; }
+
+  /* ── SETTINGS PANEL ── */
+  .settings-panel {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    animation: slideUp 0.3s ease;
+  }
+  .settings-panel.open { display: flex; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+  .settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .settings-header h2 { font-size: 18px; font-weight: 700; }
+  .close-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .settings-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .settings-section h3 {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+
+  .rate-row {
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    gap: 12px;
+  }
+  .rate-row .flag { font-size: 24px; flex-shrink: 0; }
+  .rate-row .info { flex: 1; }
+  .rate-row .info .name { font-size: 14px; font-weight: 600; }
+  .rate-row .info .desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .rate-row input {
+    width: 110px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 700;
+    padding: 8px 10px;
+    text-align: right;
+    -moz-appearance: textfield;
+  }
+  .rate-row input::-webkit-inner-spin-button { display: none; }
+  .rate-row input:focus { outline: none; border-color: var(--accent); }
+
+  .origin-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .origin-option {
+    background: var(--surface);
+    border: 2px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.15s;
+  }
+  .origin-option.active { border-color: var(--accent); }
+  .origin-option .flag { font-size: 28px; display: block; margin-bottom: 4px; }
+  .origin-option .name { font-size: 12px; color: var(--muted); }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    gap: 12px;
+    cursor: pointer;
+  }
+  .toggle-row .info { flex: 1; }
+  .toggle-row .info .name { font-size: 14px; font-weight: 600; }
+  .toggle-row .info .desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .toggle {
+    width: 44px; height: 26px;
+    background: var(--surface2);
+    border-radius: 50px;
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 20px; height: 20px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.2s;
+  }
+  .toggle.on::after { transform: translateX(18px); }
+
+  .btn-save {
+    background: var(--accent);
+    color: #0f172a;
+    border: none;
+    padding: 16px;
+    border-radius: var(--radius);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    width: 100%;
+    margin-top: auto;
+  }
+
+  /* ── MANUAL INPUT ── */
+  .manual-panel {
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,0.9);
+    backdrop-filter: blur(8px);
+    z-index: 90;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .manual-panel.open { display: flex; }
+  .manual-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    width: 100%;
+    max-width: 320px;
+  }
+  .manual-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .manual-card p { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+  .manual-input-wrap {
+    position: relative;
+    margin-bottom: 16px;
+  }
+  .currency-prefix {
+    position: absolute;
+    left: 14px; top: 50%; transform: translateY(-50%);
+    font-size: 18px; font-weight: 700; color: var(--muted);
+  }
+  .manual-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 28px;
+    font-weight: 700;
+    padding: 14px 14px 14px 44px;
+    -moz-appearance: textfield;
+  }
+  .manual-input::-webkit-inner-spin-button { display: none; }
+  .manual-input:focus { outline: none; border-color: var(--accent); }
+  .manual-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .btn-cancel {
+    background: var(--surface2);
+    border: none; color: var(--text);
+    padding: 14px; border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .btn-convert {
+    background: var(--accent);
+    border: none; color: #0f172a;
+    padding: 14px; border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+
+  /* ── OCR STATUS ── */
+  .ocr-status {
+    position: absolute;
+    top: 16px; left: 50%; transform: translateX(-50%);
+    background: rgba(15,23,42,0.85);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 6px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    backdrop-filter: blur(4px);
+    transition: all 0.3s;
+  }
+  .ocr-status.active { color: var(--accent); border-color: var(--accent); }
+  .ocr-status.found { color: var(--success); border-color: var(--success); }
+  .ocr-status.error { color: var(--danger); border-color: var(--danger); }
+
+  /* ── FLASH ── */
+  .flash {
+    position: absolute; inset: 0;
+    background: white;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.1s;
+  }
+  .flash.on { opacity: 0.7; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">Precio<span>Converter</span></div>
+  <div class="settings-btn" onclick="openSettings()">⚙</div>
+</div>
+
+<!-- CAMERA AREA -->
+<div class="camera-wrapper" id="cameraWrapper">
+  <video id="videoEl" autoplay playsinline muted></video>
+  
+  <div class="camera-placeholder" id="placeholder">
+    <div class="icon">📷</div>
+    <p>Tocá el botón para activar la cámara y escanear precios</p>
+  </div>
+
+  <div class="viewfinder" id="viewfinder" style="display:none">
+    <div class="vf-frame">
+      <div class="scan-line"></div>
+      <div class="vf-corner-br"></div>
+      <div class="vf-corner-bl"></div>
+    </div>
+    <span class="vf-label">Apuntá al precio</span>
+  </div>
+
+  <div class="ocr-status" id="ocrStatus">Cámara inactiva</div>
+
+  <!-- RESULT OVERLAY -->
+  <div class="result-overlay" id="resultOverlay">
+    <div class="detected-price">
+      <div class="detected-label">Precio detectado</div>
+      <div class="detected-value" id="detectedVal">$0</div>
+      <div class="detected-currency" id="detectedCurrency">Peso Chileno (CLP)</div>
+    </div>
+
+    <div class="conversions-grid" id="conversionsGrid">
+      <!-- populated by JS -->
+    </div>
+
+    <button class="btn-scan-again" onclick="scanAgain()">Escanear otro</button>
+  </div>
+
+  <div class="flash" id="flash"></div>
+</div>
+
+<!-- BOTTOM BAR -->
+<div class="bottom-bar">
+  <div class="rates-row" id="ratesRow">
+    <!-- chips populated by JS -->
+  </div>
+  <div class="capture-row">
+    <div class="origin-selector" onclick="openSettings()">
+      <span class="origin-flag" id="originFlag">🇦🇷</span>
+      <span id="originLabel" style="font-size:12px;color:var(--muted)">ARS</span>
+    </div>
+    <button class="btn-capture" id="captureBtn" onclick="handleCapture()" aria-label="Capturar"></button>
+    <button class="btn-manual" onclick="openManual()">✏ Manual</button>
+  </div>
+</div>
+
+<!-- SETTINGS PANEL -->
+<div class="settings-panel" id="settingsPanel">
+  <div class="settings-header">
+    <h2>Configuración</h2>
+    <div class="close-btn" onclick="closeSettings()">✕</div>
+  </div>
+  <div class="settings-body">
+    
+    <div class="settings-section">
+      <h3>Moneda de origen (precio en vidriera)</h3>
+      <div class="origin-row" id="originOptions">
+        <!-- populated by JS -->
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Tipos de cambio (1 unidad = ? ARS)</h3>
+      <div id="rateInputs">
+        <!-- populated by JS -->
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5">
+        Actualizá los valores según el tipo de cambio del día. Los cambios se aplican al instante.
+      </p>
+    </div>
+
+    <div class="settings-section">
+      <h3>Opciones de visualización</h3>
+      <div class="toggle-row" onclick="toggleOpt('showBrl')">
+        <div class="info">
+          <div class="name">🇧🇷 Mostrar Reales</div>
+          <div class="desc">Incluir BRL en las conversiones</div>
+        </div>
+        <div class="toggle" id="toggle-showBrl"></div>
+      </div>
+      <div class="toggle-row" onclick="toggleOpt('autoScan')">
+        <div class="info">
+          <div class="name">🔄 Escaneo automático</div>
+          <div class="desc">Detectar precios sin tocar el botón</div>
+        </div>
+        <div class="toggle" id="toggle-autoScan"></div>
+      </div>
+    </div>
+
+    <button class="btn-save" onclick="saveSettings()">Guardar y cerrar</button>
+  </div>
+</div>
+
+<!-- MANUAL PANEL -->
+<div class="manual-panel" id="manualPanel">
+  <div class="manual-card">
+    <h3>Ingresar precio</h3>
+    <p>Escribí el precio en <span id="manualCurrName">Pesos Chilenos</span></p>
+    <div class="manual-input-wrap">
+      <span class="currency-prefix" id="manualSymbol">$</span>
+      <input type="number" class="manual-input" id="manualInput" placeholder="0" inputmode="decimal">
+    </div>
+    <div class="manual-btns">
+      <button class="btn-cancel" onclick="closeManual()">Cancelar</button>
+      <button class="btn-convert" onclick="convertManual()">Convertir</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tesseract OCR -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<script>
+// ── STATE ──
+const state = {
+  cameraActive: false,
+  stream: null,
+  scanning: false,
+  autoScan: false,
+  showBrl: true,
+  origin: 'CLP',
+  rates: {
+    CLP: 0.47,   // 1 CLP = N ARS
+    USD: 1200,   // 1 USD = N ARS
+    EUR: 1320,   // 1 EUR = N ARS
+    BRL: 210,    // 1 BRL = N ARS
+    UYU: 32,     // 1 UYU = N ARS
+  },
+  autoTimer: null,
+};
+
+const currencies = {
+  CLP: { name: 'Peso Chileno', flag: '🇨🇱', symbol: '$' },
+  USD: { name: 'Dólar',        flag: '🇺🇸', symbol: 'US$' },
+  EUR: { name: 'Euro',         flag: '🇪🇺', symbol: '€' },
+  BRL: { name: 'Real',         flag: '🇧🇷', symbol: 'R$' },
+  UYU: { name: 'Peso Uruguayo',flag: '🇺🇾', symbol: '$' },
+};
+
+// Load from localStorage if available
+function loadSaved() {
+  try {
+    const s = JSON.parse(localStorage.getItem('pcstate') || '{}');
+    if (s.rates) Object.assign(state.rates, s.rates);
+    if (s.origin) state.origin = s.origin;
+    if (typeof s.showBrl === 'boolean') state.showBrl = s.showBrl;
+    if (typeof s.autoScan === 'boolean') state.autoScan = s.autoScan;
+  } catch(e) {}
+}
+
+function savePersist() {
+  try {
+    localStorage.setItem('pcstate', JSON.stringify({
+      rates: state.rates,
+      origin: state.origin,
+      showBrl: state.showBrl,
+      autoScan: state.autoScan,
+    }));
+  } catch(e) {}
+}
+
+// ── INIT ──
+loadSaved();
+renderRateChips();
+renderOriginHeader();
+buildSettingsUI();
+
+// ── CAMERA ──
+async function startCamera() {
+  try {
+    setStatus('Iniciando cámara...', 'active');
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+    state.stream = stream;
+    state.cameraActive = true;
+    const video = document.getElementById('videoEl');
+    video.srcObject = stream;
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('viewfinder').style.display = 'flex';
+    setStatus('Listo para escanear', '');
+    if (state.autoScan) startAutoScan();
+  } catch(e) {
+    setStatus('Sin acceso a cámara', 'error');
+    document.getElementById('placeholder').querySelector('p').textContent = 
+      'No se pudo acceder a la cámara. Usá el botón Manual para ingresar el precio.';
+  }
+}
+
+function stopCamera() {
+  if (state.stream) {
+    state.stream.getTracks().forEach(t => t.stop());
+    state.stream = null;
+    state.cameraActive = false;
+  }
+  stopAutoScan();
+}
+
+// ── CAPTURE ──
+async function handleCapture() {
+  if (!state.cameraActive) {
+    await startCamera();
+    return;
+  }
+  if (state.scanning) return;
+  doFlash();
+  await captureAndOCR();
+}
+
+function doFlash() {
+  const f = document.getElementById('flash');
+  f.classList.add('on');
+  setTimeout(() => f.classList.remove('on'), 150);
+}
+
+async function captureAndOCR() {
+  state.scanning = true;
+  setStatus('Analizando imagen...', 'active');
+  
+  const video = document.getElementById('videoEl');
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
+  
+  // Crop to viewfinder area (center 50% width, 30% height)
+  const cropX = canvas.width * 0.25;
+  const cropY = canvas.height * 0.35;
+  const cropW = canvas.width * 0.50;
+  const cropH = canvas.height * 0.30;
+  
+  const cropped = document.createElement('canvas');
+  cropped.width = cropW;
+  cropped.height = cropH;
+  const cCtx = cropped.getContext('2d');
+  
+  // Enhance contrast for OCR
+  cCtx.filter = 'contrast(2) brightness(1.2) grayscale(1)';
+  cCtx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+  try {
+    const { data: { text } } = await Tesseract.recognize(cropped, 'spa', {
+      logger: () => {}
+    });
+    
+    const price = extractPrice(text);
+    if (price !== null) {
+      setStatus('¡Precio encontrado!', 'found');
+      showResult(price);
+    } else {
+      setStatus('No se detectó precio — intentá de nuevo', 'error');
+      setTimeout(() => setStatus('Listo para escanear', ''), 2500);
+    }
+  } catch(e) {
+    setStatus('Error al procesar — intentá de nuevo', 'error');
+    setTimeout(() => setStatus('Listo para escanear', ''), 2500);
+  }
+  
+  state.scanning = false;
+}
+
+function extractPrice(text) {
+  // Match patterns: $1.290, $1290, 1.290, 1290, $1,290
+  const patterns = [
+    /[\$€£]?\s*(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?)/g,
+    /[\$€£]?\s*(\d{2,7}(?:[.,]\d{1,2})?)/g,
+  ];
+  
+  const found = [];
+  for (const pat of patterns) {
+    let m;
+    pat.lastIndex = 0;
+    while ((m = pat.exec(text)) !== null) {
+      const raw = m[1].replace(/\./g, '').replace(',', '.');
+      const n = parseFloat(raw);
+      if (!isNaN(n) && n > 0 && n < 100000000) found.push(n);
+    }
+  }
+  
+  if (!found.length) return null;
+  // Prefer largest plausible value
+  found.sort((a, b) => b - a);
+  return found[0];
+}
+
+// ── AUTO SCAN ──
+function startAutoScan() {
+  if (state.autoTimer) return;
+  state.autoTimer = setInterval(() => {
+    if (!state.scanning && state.cameraActive) captureAndOCR();
+  }, 3000);
+}
+function stopAutoScan() {
+  if (state.autoTimer) { clearInterval(state.autoTimer); state.autoTimer = null; }
+}
+
+// ── RESULTS ──
+function showResult(amount) {
+  const overlay = document.getElementById('resultOverlay');
+  const origin = currencies[state.origin];
+  
+  document.getElementById('detectedVal').textContent = formatNumber(amount, state.origin);
+  document.getElementById('detectedCurrency').textContent = `${origin.flag} ${origin.name} (${state.origin})`;
+  
+  // Convert to ARS first
+  const inArs = amount * state.rates[state.origin];
+  
+  // Build conversion cards
+  const conversions = buildConversions(inArs);
+  const grid = document.getElementById('conversionsGrid');
+  grid.innerHTML = conversions.map(c => `
+    <div class="conv-card ${c.code.toLowerCase()}">
+      <div class="flag">${c.flag}</div>
+      <div class="amount">${c.formatted}</div>
+      <div class="currency-name">${c.name}</div>
+    </div>
+  `).join('');
+
+  overlay.classList.add('visible');
+  stopAutoScan();
+}
+
+function buildConversions(amountInArs) {
+  const list = [];
+  
+  // Always show ARS
+  list.push({
+    code: 'ARS', flag: '🇦🇷', name: 'Peso Argentino',
+    formatted: '$ ' + formatARS(amountInArs)
+  });
+  
+  // Always show USD
+  list.push({
+    code: 'USD', flag: '🇺🇸', name: 'Dólar',
+    formatted: 'US$ ' + (amountInArs / state.rates['USD']).toFixed(2)
+  });
+  
+  // Show BRL if enabled and not origin
+  if (state.showBrl && state.origin !== 'BRL') {
+    list.push({
+      code: 'BRL', flag: '🇧🇷', name: 'Real',
+      formatted: 'R$ ' + (amountInArs / state.rates['BRL']).toFixed(2)
+    });
+  }
+  
+  // Show EUR if not origin
+  if (state.origin !== 'EUR') {
+    list.push({
+      code: 'EUR', flag: '🇪🇺', name: 'Euro',
+      formatted: '€ ' + (amountInArs / state.rates['EUR']).toFixed(2)
+    });
+  }
+  
+  // Show origin currency's "neighbors" if not already in list
+  if (state.origin !== 'CLP' && !list.find(c => c.code === 'CLP')) {
+    list.push({
+      code: 'CLP', flag: '🇨🇱', name: 'Peso Chileno',
+      formatted: '$ ' + formatNumber(amountInArs / state.rates['CLP'], 'CLP')
+    });
+  }
+  
+  return list.slice(0, 4); // max 4 cards
+}
+
+function formatARS(n) {
+  return Math.round(n).toLocaleString('es-AR');
+}
+function formatNumber(n, code) {
+  if (code === 'CLP' || code === 'UYU') return Math.round(n).toLocaleString('es-AR');
+  return n.toFixed(2);
+}
+
+function scanAgain() {
+  document.getElementById('resultOverlay').classList.remove('visible');
+  setStatus('Listo para escanear', '');
+  if (state.autoScan) startAutoScan();
+}
+
+// ── STATUS ──
+function setStatus(msg, type) {
+  const el = document.getElementById('ocrStatus');
+  el.textContent = msg;
+  el.className = 'ocr-status' + (type ? ` ${type}` : '');
+}
+
+// ── RATE CHIPS ──
+function renderRateChips() {
+  const row = document.getElementById('ratesRow');
+  row.innerHTML = Object.entries(currencies).map(([code, c]) => `
+    <div class="rate-chip" onclick="openSettings()">
+      <span>${c.flag}</span>
+      <span>${code}</span>
+      <span class="rate-val">${state.origin === code ? '📍' : formatRate(code)}</span>
+    </div>
+  `).join('');
+}
+
+function formatRate(code) {
+  if (code === 'ARS') return '—';
+  const r = state.rates[code];
+  if (!r) return '—';
+  if (r >= 1000) return (r/1000).toFixed(1)+'k';
+  if (r >= 1) return r.toFixed(0);
+  return r.toFixed(3);
+}
+
+// ── ORIGIN HEADER ──
+function renderOriginHeader() {
+  const c = currencies[state.origin];
+  document.getElementById('originFlag').textContent = c.flag;
+  document.getElementById('originLabel').textContent = state.origin;
+}
+
+// ── SETTINGS ──
+function buildSettingsUI() {
+  // Origin options
+  const originDiv = document.getElementById('originOptions');
+  originDiv.innerHTML = Object.entries(currencies).map(([code, c]) => `
+    <div class="origin-option ${state.origin === code ? 'active' : ''}" onclick="setOrigin('${code}')">
+      <span class="flag">${c.flag}</span>
+      <div class="name">${code}</div>
+      <div class="name">${c.name}</div>
+    </div>
+  `).join('');
+
+  // Rate inputs
+  const rateDiv = document.getElementById('rateInputs');
+  rateDiv.innerHTML = Object.entries(currencies)
+    .filter(([code]) => code !== 'ARS')
+    .map(([code, c]) => `
+    <div class="rate-row">
+      <span class="flag">${c.flag}</span>
+      <div class="info">
+        <div class="name">1 ${code}</div>
+        <div class="desc">${c.name}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <input type="number" id="rate-${code}" value="${state.rates[code]}" step="any" inputmode="decimal">
+        <span style="font-size:12px;color:var(--muted)">ARS</span>
+      </div>
+    </div>
+  `).join('');
+
+  // Toggles
+  updateToggle('showBrl', state.showBrl);
+  updateToggle('autoScan', state.autoScan);
+}
+
+function updateToggle(key, val) {
+  const el = document.getElementById(`toggle-${key}`);
+  if (el) el.className = 'toggle' + (val ? ' on' : '');
+}
+
+function toggleOpt(key) {
+  state[key] = !state[key];
+  updateToggle(key, state[key]);
+}
+
+function setOrigin(code) {
+  state.origin = code;
+  document.querySelectorAll('.origin-option').forEach(el => el.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+}
+
+function openSettings() {
+  buildSettingsUI();
+  document.getElementById('settingsPanel').classList.add('open');
+}
+
+function closeSettings() {
+  document.getElementById('settingsPanel').classList.remove('open');
+}
+
+function saveSettings() {
+  // Read rate inputs
+  Object.keys(currencies).filter(c => c !== 'ARS').forEach(code => {
+    const input = document.getElementById(`rate-${code}`);
+    if (input) {
+      const val = parseFloat(input.value);
+      if (!isNaN(val) && val > 0) state.rates[code] = val;
+    }
+  });
+  
+  savePersist();
+  renderRateChips();
+  renderOriginHeader();
+  closeSettings();
+}
+
+// ── MANUAL ENTRY ──
+function openManual() {
+  const c = currencies[state.origin];
+  document.getElementById('manualCurrName').textContent = c.name;
+  document.getElementById('manualSymbol').textContent = c.symbol;
+  document.getElementById('manualInput').value = '';
+  document.getElementById('manualPanel').classList.add('open');
+  setTimeout(() => document.getElementById('manualInput').focus(), 100);
+}
+
+function closeManual() {
+  document.getElementById('manualPanel').classList.remove('open');
+}
+
+function convertManual() {
+  const val = parseFloat(document.getElementById('manualInput').value);
+  if (isNaN(val) || val <= 0) return;
+  closeManual();
+  showResult(val);
+}
+
+document.getElementById('manualInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') convertManual();
+});
+
+// Close manual on backdrop click
+document.getElementById('manualPanel').addEventListener('click', e => {
+  if (e.target === document.getElementById('manualPanel')) closeManual();
+});
+</script>
+</body>
+</html>
